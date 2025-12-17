@@ -1,0 +1,68 @@
+﻿@page "/stundenplan/edit/{id:int}"
+@using StundenplanDB.Models
+@inject MyDbContext Db
+@inject NavigationManager Nav
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components
+
+<h3>Stundenplaneintrag bearbeiten</h3>
+
+@if (eintrag == null)
+{
+    <p>Lade Eintrag…</p>
+}
+else
+{
+    <EditForm Model="@eintrag" OnValidSubmit="Speichern">
+        <DataAnnotationsValidator />
+
+        <label>Klasse:</label>
+        <select @bind="eintrag.KlasseId" class="form-select">
+            @foreach (var k in Db.Klasses.ToList())
+            {
+                <option value="@k.KlasseId">@k.KlassenName</option>
+            }
+        </select><br />
+
+        <label>Lehrer:</label>
+        <select @bind="eintrag.LehrerId" class="form-select">
+            @foreach (var l in Db.Lehers.ToList())
+            {
+                <option value="@l.LehrerId">@l.LehrerName</option>
+            }
+        </select><br />
+
+        <label>Zimmer:</label>
+        <select @bind="eintrag.SchulzimmerId" class="form-select">
+            @foreach (var z in Db.Schulzimmers.ToList())
+            {
+                <option value="@z.SchulzimmerId">@z.ZimmerBezeichnung</option>
+            }
+        </select><br />
+
+        <label>Datum:</label>
+        <InputDate @bind-Value="eintrag.Datum" class="form-control" /><br />
+
+        <label>Uhrzeit:</label>
+        <InputTime @bind-Value="eintrag.Uhrzeit" class="form-control" /><br /><br />
+
+        <button type="submit" class="btn btn-warning">Speichern</button>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int id { get; set; }
+    private Stundenplaneintrag? eintrag;
+
+    protected override void OnInitialized()
+    {
+        eintrag = Db.Stundenplaneintrags.Find(id);
+    }
+
+    private void Speichern()
+    {
+        if (eintrag is null) return;
+        Db.SaveChanges();
+        Nav.NavigateTo("/stundenplan");
+    }
+}

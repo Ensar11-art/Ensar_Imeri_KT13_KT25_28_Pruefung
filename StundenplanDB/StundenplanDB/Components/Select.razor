@@ -1,0 +1,245 @@
+﻿@page "/stundenplan"
+@using StundenplanDB.Models
+@using Microsoft.EntityFrameworkCore
+@inject MyDbContext Db
+
+<h3>Stundenplan</h3>
+
+@if (eintraege == null)
+{
+    <p>Lade Daten...</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Klasse</th>
+                <th>Datum</th>
+                <th>Uhrzeit</th>
+                <th>Lehrer</th>
+                <th>Zimmer</th>
+                <th>Aktionen</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in eintraege)
+            {
+                <tr>
+                    <td>@e.Klasse.KlassenName</td>
+                    <td>@e.Datum.ToShortDateString()</td>
+                    <td>@e.Uhrzeit</td>
+                    <td>@e.Lehrer.LehrerName</td>
+                    <td>@e.Schulzimmer.ZimmerBezeichnung</td>
+                    <td>
+                        <a href="/stundenplan/edit/@e.StundenplanId">Bearbeiten</a> |
+                        <a href="/stundenplan/delete/@e.StundenplanId">Löschen</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Stundenplaneintrag> eintraege;
+
+    protected override void OnInitialized()
+    {
+        eintraege = Db.Stundenplaneintrags
+            .Include(s => s.Klasse)
+            .Include(s => s.Lehrer)
+            .Include(s => s.Schulzimmer)
+            .ToList();
+    }
+}
+
+@page "/stundenplan/create"
+@using StundenplanDB.Models
+@using System.ComponentModel.DataAnnotations
+@inject MyDbContext Db
+@inject NavigationManager Nav
+
+<h3>Neuen Stundenplaneintrag erstellen</h3>
+
+<EditForm Model="eintrag" OnValidSubmit="Speichern">
+    <DataAnnotationsValidator />
+
+    <div class="mb-2">
+        <label class="form-label">Klasse</label>
+        <select class="form-select" @bind="eintrag.KlasseId">
+            @foreach (var k in klassen)
+            {
+                <option value="@k.KlasseId">@k.KlassenName</option>
+            }
+        </select>
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Lehrer</label>
+        <select class="form-select" @bind="eintrag.LehrerId">
+            @foreach (var l in lehrer)
+            {
+                <option value="@l.LehrerId">@l.LehrerName</option>
+            }
+        </select>
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Zimmer</label>
+        <select class="form-select" @bind="eintrag.SchulzimmerId">
+            @foreach (var z in zimmer)
+            {
+                <option value="@z.SchulzimmerId">@z.ZimmerBezeichnung</option>
+            }
+        </select>
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Datum</label>
+        <InputDate class="form-control" @bind-Value="datumUi" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Uhrzeit</label>
+        <InputTime class="form-control" @bind-Value="timeUi" />
+    </div>
+
+    <button class="btn btn-success" type="submit">Speichern</button>
+    <button class="btn btn-secondary ms-2" type="button" @onclick="Abbrechen">Abbrechen</button>
+</EditForm>
+
+@code {
+    private Stundenplaneintrag eintrag = new Stundenplaneintrag();
+    private List<Klasse> klassen = new();
+    private List<Lehrer> lehrer = new();
+    private List<Schulzimmer> zimmer = new();
+
+    // UI helpers for DateOnly/TimeOnly
+    private DateTime datumUi = DateTime.Today;
+    private TimeSpan timeUi = TimeSpan.Zero;
+
+    protected override async Task OnInitializedAsync()
+    {
+        klassen = await Db.Klasses.ToListAsync();
+        lehrer = await Db.Lehers.ToListAsync();
+        zimmer = await Db.Schulzimers.ToListAsync();
+
+        // Default UI values
+        datumUi = DateTime.Today;
+        timeUi = new TimeSpan(8, 0, 0);
+    }
+
+    private async Task Speichern()
+    {
+        eintrag.Datum = DateOnly.FromDateTime(datumUi);
+        eintrag.Uhrzeit = TimeOnly.FromTimeSpan(timeUi);
+
+        Db.Stundenplaneintrags.Add(eintrag);
+        await Db.SaveChangesAsync();
+        Nav.NavigateTo("/stundenplan");
+    }
+
+    private void Abbrechen() => Nav.NavigateTo("/stundenplan");
+}
+
+@page "/stundenplan/edit/{id:int}"
+@using StundenplanDB.Models
+@using System.ComponentModel.DataAnnotations
+@inject MyDbContext Db
+@inject NavigationManager Nav
+@using Microsoft.AspNetCore.Components
+
+<h3>Stundenplaneintrag bearbeiten</h3>
+
+@if (eintrag == null)
+{
+    <p>Lade Eintrag…</p>
+}
+else
+{
+    <EditForm Model="eintrag" OnValidSubmit="Speichern">
+        <DataAnnotationsValidator />
+
+        <div class="mb-2">
+            <label class="form-label">Klasse</label>
+            <select class="form-select" @bind="eintrag.KlasseId">
+                @foreach (var k in klassen)
+                {
+                    <option value="@k.KlasseId">@k.KlassenName</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label">Lehrer</label>
+            <select class="form-select" @bind="eintrag.LehrerId">
+                @foreach (var l in lehrer)
+                {
+                    <option value="@l.LehrerId">@l.LehrerName</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label">Zimmer</label>
+            <select class="form-select" @bind="eintrag.SchulzimmerId">
+                @foreach (var z in zimmer)
+                {
+                    <option value="@z.SchulzimmerId">@z.ZimmerBezeichnung</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label">Datum</label>
+            <InputDate class="form-control" @bind-Value="datumUi" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Uhrzeit</label>
+            <InputTime class="form-control" @bind-Value="timeUi" />
+        </div>
+
+        <button class="btn btn-warning" type="submit">Speichern</button>
+        <button class="btn btn-secondary ms-2" type="button" @onclick="Abbrechen">Abbrechen</button>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int id { get; set; }
+    private Stundenplaneintrag? eintrag;
+    private List<Klasse> klassen = new();
+    private List<Lehrer> lehrer = new();
+    private List<Schulzimmer> zimmer = new();
+
+    private DateTime datumUi;
+    private TimeSpan timeUi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        klassen = await Db.Klasses.ToListAsync();
+        lehrer = await Db.Lehers.ToListAsync();
+        zimmer = await Db.Schulzimers.ToListAsync();
+
+        eintrag = await Db.Stundenplaneintrags.FindAsync(id);
+        if (eintrag != null)
+        {
+            datumUi = eintrag.Datum.ToDateTime(new TimeOnly(0,0));
+            timeUi = eintrag.Uhrzeit.ToTimeSpan();
+        }
+    }
+
+    private async Task Speichern()
+    {
+        if (eintrag == null) return;
+
+        eintrag.Datum = DateOnly.FromDateTime(datumUi);
+        eintrag.Uhrzeit = TimeOnly.FromTimeSpan(timeUi);
+
+        await Db.SaveChangesAsync();
+        Nav.NavigateTo("/stundenplan");
+    }
+
+    private void Abbrechen() => Nav.NavigateTo("/stundenplan");
+}

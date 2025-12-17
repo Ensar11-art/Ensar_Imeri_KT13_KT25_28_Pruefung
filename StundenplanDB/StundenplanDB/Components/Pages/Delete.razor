@@ -1,0 +1,49 @@
+﻿@page "/stundenplan/delete/{id:int}"
+@using StundenplanDB.Models
+@inject MyDbContext Db
+@inject NavigationManager Nav
+@using Microsoft.AspNetCore.Components
+
+<h3>Eintrag löschen?</h3>
+
+@if (eintrag == null)
+{
+    <p>Lade Eintrag…</p>
+}
+else
+{
+    <div>
+        <p>Klasse: @eintrag.Klasse?.KlassenName</p>
+        <p>Datum: @eintrag.Datum.ToString()</p>
+        <p>Uhrzeit: @eintrag.Uhrzeit.ToString()</p>
+        <p>Lehrer: @eintrag.Lehrer?.LehrerName</p>
+        <p>Zimmer: @eintrag.Schulzimmer?.ZimmerBezeichnung</p>
+
+        <button class="btn btn-danger" @onclick="Loeschen">Ja, löschen</button>
+        <button class="btn btn-secondary ms-2" @onclick="Abbrechen">Abbrechen</button>
+    </div>
+}
+
+@code {
+    [Parameter] public int id { get; set; }
+    private Stundenplaneintrag? eintrag;
+
+    protected override async Task OnInitializedAsync()
+    {
+        eintrag = await Db.Stundenplaneintrags
+            .Include(s => s.Klasse)
+            .Include(s => s.Lehrer)
+            .Include(s => s.Schulzimmer)
+            .FirstOrDefaultAsync(s => s.StundenplanId == id);
+    }
+
+    private async Task Loeschen()
+    {
+        if (eintrag == null) return;
+        Db.Stundenplaneintrags.Remove(eintrag);
+        await Db.SaveChangesAsync();
+        Nav.NavigateTo("/stundenplan");
+    }
+
+    private void Abbrechen() => Nav.NavigateTo("/stundenplan");
+}
